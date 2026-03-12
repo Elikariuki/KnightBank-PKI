@@ -1,0 +1,104 @@
+task 1
+
+generating private key to generate CA root
+
+openssl genpkey -outform pem -algorithm rsa -pkeyopt rsa_keygen_bits:2048 -aes-128-cbc -pass pass:CyB@ter123 -out CA-Kbank-Priv.key
+
+task 1.2
+
+generating CARoot certificate 
+openssl req -new -x509 -outform pem -sha256 -set_serial 0xA -key CA-Kbank-Priv.key -days 365 -out CARootCert-Kbank.cer
+
+task 1.3
+
+generating webserver private key
+openssl genpkey -outform pem -algorithm rsa -pkeyopt rsa_keygen_bits:2048 -aes-128-cbc -pass pass:CyB@ter123 -out Websrv-Kbank-Priv.key
+
+task 1.4
+
+making the webserver csr
+req -new -outform pem -key Websrv-Kbank-Priv.key -out Websrv-Kbank.csr
+
+task 1.5
+
+creating websrv certificate by signing with the root key and certificate
+
+openssl x509 -req -in -Websrv-Kbank.csr -CA CARootCert-Kbank.cer -set_serial 0x300 -sha256 -CAkey CA-Kbank-Priv.key -days 365 -extfile websrv.txt -out Websrv-Kbank.cer
+ 
+TASK2
+To generate public/private keys for two users and send the Certificate Signing Requests (CSRs) to the Certificate Authority for issuing x509 certificates, follow these steps.
+The attributes for each user are based on your instructions:
+
+User 1
+Generate Private Key for User 1:
+
+openssl genpkey -outform pem -algorithm rsa -pkeyopt rsa_keygen_bits:2048 -aes-128-cbc -pass pass:CyB@ter123 -out kazi-Priv.key
+
+This command creates a 2048-bit RSA private key for User 1, encrypted with AES-128-CBC and a passphrase of CyB@ter123.
+
+Create CSR for User 1:
+
+openssl req -new -outform pem -key kazi-Priv.key -out kazi.csr
+
+
+Task 2.1
+
+makefile UserSign.txt
+Copy and paste below! then save it.
+
+keyUsage=digitalSignature, nonRepudiation
+crlDistributionPoints=URI:http://knightbank.com/CAKbank.crl
+
+Then, sign the CSR:
+#T1
+openssl x509 -req -in kazi.csr -CA CARootCert-Kbank.cer -CAkey CA-Kbank-Priv.key -set_serial 0x101 -days 365 -sha256 -extfile Usersign.txt -out kazi.cer
+
+This is for the valid user, days set are 365 days and will not be revoked
+
+#T2
+openssl x509 -req -in Moe.csr -CA CARootCert-Kbank.cer -CAkey CA-Kbank-Priv.key -set_serial 0x101 -days 1 -sha256 -extfile Usersign.txt -out Moe.cer
+
+test case - Users signature is already expired
+#T3
+openssl x509 -req -in James.csr -CA CARootCert-Kbank.cer -CAkey CA-Kbank-Priv.key -set_serial 0x101 -days 90 -sha256 -extfile Usersign.txt -out James.cer
+
+Test case - for a revoked user
+
+#T4
+openssl x509 -req -in Kariuki.csr -CA CARootCert-Rogue.cer -CAkey CA-Rogue-Priv.key -set_serial 0x101 -days 365 -sha256 -extfile Usersign.txt -out Kariuki.cer
+
+Test case - signed by a different CA
+
+#T5
+openssl x509 -req -in Test.csr -CA CARootCert-Kbank.cer -CAkey CA-Kbank-Priv.key -set_serial 0x101 -days 365 -sha256 -extfile Usersign.txt -out Test.cer
+
+Task 3 
+#copied the openssl.cnf file to the working directory
+
+Task 3.1
+#generate CRL
+ca -config openssl.cnf -gencrl -keyfile CA-Kbank-Priv.key -cert CARootCert-Kbank.cer -out CAKbank.crl.pem
+
+#revoke cert
+ca -config openssl.cnf -revoke James.cer -keyfile CA-Kbank-Priv.key -cert CARootCert-Kbank.cer
+
+#Regenerate CRL after revoking certificate
+ca -config openssl.cnf -gencrl -keyfile CA-Kbank-Priv.key -cert CARootCert-Kbank.cer -out CAKbank.crl.pem
+
+#view crl content
+crl -in CAKbank.crl.pem -text -CAfile CARootCert-Kbank.cer
+
+#verify certificate
+verify -verbose -crl_check -CRLfile CAKbank.crl.pem -trusted CARootCert-Kbank.cer James.cer
+
+
+
+
+
+
+Mounting the shared Drive
+sudo /usr/bin/vmhgfs-fuse .host:/CA-shared /home/cyber_admin/shared -o subtype=vmhgfs-fuse,allow_other
+
+
+
+
